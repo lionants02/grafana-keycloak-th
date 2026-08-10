@@ -8,6 +8,11 @@
     - [1.3 เปิดใช้งาน PKCE](#13-เปิดใช้งาน-pkce)
     - [1.4 ตั้งค่า Session ของ Realm](#14-ตั้งค่า-session-ของ-realm)
     - [1.5 ตั้งค่า Token ของ Realm](#15-ตั้งค่า-token-ของ-realm)
+    - [1.6 เปิดใช้งาน OTP/2FA หลังกรอก Username และ Password](#16-เปิดใช้งาน-otp2fa-หลังกรอก-username-และ-password)
+      - [1.6.1 ตั้งค่า OTP Policy](#161-ตั้งค่า-otp-policy)
+      - [1.6.2 เปิด Required Action `Configure OTP`](#162-เปิด-required-action-configure-otp)
+      - [1.6.3 ตรวจสอบ Browser Authentication Flow](#163-ตรวจสอบ-browser-authentication-flow)
+      - [1.6.4 Bind Browser Flow ที่แก้ไขแล้ว](#164-bind-browser-flow-ที่แก้ไขแล้ว)
   - [2. การใช้ Realm Roles เพื่อกำหนดสิทธิ์ใน Grafana](#2-การใช้-realm-roles-เพื่อกำหนดสิทธิ์ใน-grafana)
     - [2.1 สร้าง Realm Roles](#21-สร้าง-realm-roles)
     - [2.2 Assign Realm Roles ให้ผู้ใช้](#22-assign-realm-roles-ให้ผู้ใช้)
@@ -23,9 +28,11 @@
     - [5.2 ทดสอบ Role Mapping](#52-ทดสอบ-role-mapping)
     - [5.3 ทดสอบการบังคับกรอกรหัสผ่านใหม่](#53-ทดสอบการบังคับกรอกรหัสผ่านใหม่)
     - [5.4 ทดสอบ Session Timeout](#54-ทดสอบ-session-timeout)
+    - [5.5 ทดสอบ OTP/2FA](#55-ทดสอบ-otp2fa)
   - [6. แนวทางแก้ปัญหาที่พบบ่อย](#6-แนวทางแก้ปัญหาที่พบบ่อย)
     - [พบข้อความ `Invalid parameter: redirect_uri`](#พบข้อความ-invalid-parameter-redirect_uri)
     - [Login แล้ววนกลับมาหน้าเดิม](#login-แล้ววนกลับมาหน้าเดิม)
+    - [กรอก Username/Password แล้วไม่เห็นหน้า OTP](#กรอก-usernamepassword-แล้วไม่เห็นหน้า-otp)
     - [พบข้อความ `Missing parameter: code_challenge_method`](#พบข้อความ-missing-parameter-code_challenge_method)
     - [Login ได้แต่สิทธิ์ไม่ถูกต้อง](#login-ได้แต่สิทธิ์ไม่ถูกต้อง)
     - [ผู้ใช้ไม่มี Role แล้วยังเข้า Grafana ได้](#ผู้ใช้ไม่มี-role-แล้วยังเข้า-grafana-ได้)
@@ -68,6 +75,7 @@ sequenceDiagram
 4. หากใช้งานต่อเนื่อง ให้ใช้งานได้สูงสุด 1 วัน หรือ 24 ชั่วโมง แล้วบังคับ Logout
 5. เมื่อ Session ของ Grafana หมดอายุ ให้ส่งผู้ใช้ไปที่ Keycloak และบังคับให้กรอกรหัสผ่านใหม่เสมอ
 6. เปิดใช้งาน PKCE เพื่อเพิ่มความปลอดภัย และแก้ปัญหา `Missing parameter: code_challenge_method`
+7. เปิดใช้งาน OTP/2FA ใน Keycloak หลังผู้ใช้กรอก Username และ Password สำเร็จ
 
 ## ข้อมูลตัวอย่างที่ใช้ในเอกสาร
 
@@ -156,6 +164,87 @@ sequenceDiagram
 | --- | --- | --- |
 | Access Token Lifespan | `5 Minutes` ถึง `15 Minutes` | ลดความเสี่ยงเมื่อ Access Token หลุดรอด |
 | Revoke Refresh Token | `ON` | เปิด Token Rotation เพื่อเปลี่ยน Refresh Token หลังใช้งาน |
+
+### 1.6 เปิดใช้งาน OTP/2FA หลังกรอก Username และ Password
+
+หากต้องการให้ Keycloak แสดงหน้ากรอก OTP หลังจากผู้ใช้กรอก Username และ Password สำเร็จ ให้ตรวจสอบ 2 จุดหลักคือ Required Action สำหรับให้ผู้ใช้ลงทะเบียน OTP และ Browser Authentication Flow สำหรับบังคับตรวจ OTP ตอน Login
+
+#### 1.6.1 ตั้งค่า OTP Policy
+
+1. ไปที่เมนู Authentication
+2. เปิดแท็บ Policies
+3. เลือก OTP Policy
+4. กำหนดค่าตามนโยบายขององค์กร เช่น
+
+| รายการ | ค่าแนะนำ |
+| --- | --- |
+| OTP Type | `Time Based` |
+| OTP Hash Algorithm | `SHA1` หรือค่ามาตรฐานขององค์กร |
+| Number of Digits | `6` |
+| Look Ahead Window | `1` |
+| OTP Token Period | `30 Seconds` |
+
+#### 1.6.2 เปิด Required Action `Configure OTP`
+
+Required Action นี้ทำให้ผู้ใช้ต้องลงทะเบียน OTP ด้วยแอป Authenticator เช่น FreeOTP, Google Authenticator, Microsoft Authenticator หรือแอปที่รองรับ TOTP
+
+1. ไปที่เมนู Authentication
+2. เปิดแท็บ Required actions
+3. หา action ชื่อ `Configure OTP`
+4. ตั้งค่า Enabled เป็น `ON`
+5. หากต้องการบังคับผู้ใช้ใหม่ทุกคนให้ตั้งค่า OTP ตอน Login ครั้งแรก ให้ตั้ง Default Action เป็น `ON`
+
+สำหรับผู้ใช้เดิมที่มีอยู่แล้ว ให้ assign action นี้เป็นรายคน
+
+1. ไปที่ Users
+2. เลือกผู้ใช้ที่ต้องการ
+3. เปิดแท็บ Details หรือ Required user actions
+4. เพิ่ม Required user action เป็น `Configure OTP`
+5. กด Save
+
+อีกวิธีสำหรับผู้ใช้เดิมคือไปที่แท็บ Credentials ของผู้ใช้ แล้วใช้ Credential Reset เพื่อส่งอีเมลให้ผู้ใช้ตั้งค่า OTP ใหม่ โดยเลือก Reset Action เป็น `Configure OTP`
+
+#### 1.6.3 ตรวจสอบ Browser Authentication Flow
+
+ใน Keycloak รุ่นใหม่ Browser flow มักมี sub-flow ชื่อ `Browser - Conditional 2FA` อยู่แล้ว โดยทำงานหลังขั้นตอน Username/Password Form
+
+ให้ตรวจสอบตามนี้
+
+1. ไปที่เมนู Authentication
+2. เปิดแท็บ Flows
+3. เลือก Flow ที่ Realm ใช้อยู่ เช่น `browser`
+4. ตรวจสอบว่ามีขั้นตอน `Username Password Form`
+5. ตรวจสอบว่าหลังจากนั้นมี sub-flow `Browser - Conditional 2FA`
+6. ภายใน sub-flow ควรมี `OTP Form`
+7. หาก `OTP Form` ถูกตั้งเป็น Disabled ให้เปลี่ยนเป็น `Alternative` หรือ `Required` ตามนโยบาย
+
+แนวทางแนะนำสำหรับระบบ Grafana คือ
+
+| กรณี | การตั้งค่าที่แนะนำ |
+| --- | --- |
+| ต้องการให้ผู้ใช้ที่ตั้ง OTP แล้วถูกถาม OTP ทุกครั้ง | ใช้ `Browser - Conditional 2FA` ตามค่า default และให้ผู้ใช้มี OTP credential |
+| ต้องการบังคับผู้ใช้ทุกคนต้องมี OTP | เปิด `Configure OTP` เป็น Default Action และ assign ให้ผู้ใช้เดิมทุกคน |
+| ต้องการบังคับ OTP ใน Flow แบบเข้มงวด | Duplicate flow `browser` ก่อน แล้วปรับ `OTP Form` เป็น `Required` ใน flow ที่ copy |
+
+> คำแนะนำ: ควร Duplicate flow เดิมก่อนแก้ไข แล้วค่อย Bind เป็น Browser flow ของ Realm หลังทดสอบสำเร็จ เพื่อหลีกเลี่ยงการแก้ flow หลักผิดจนผู้ใช้ Login ไม่ได้
+
+#### 1.6.4 Bind Browser Flow ที่แก้ไขแล้ว
+
+หากมีการ duplicate และแก้ไข flow ใหม่ ให้ bind flow นั้นกับ Realm
+
+1. ไปที่ Authentication
+2. เปิดแท็บ Flows
+3. เลือก flow ที่แก้ไขแล้ว
+4. กด Action
+5. เลือก Bind flow
+6. เลือก Browser flow
+7. กด Save
+
+หลังจากเปิดใช้งานแล้ว ลำดับการ Login จะเป็น
+
+```text
+Username/Password -> Configure OTP หากยังไม่เคยตั้งค่า -> OTP Challenge -> เข้า Grafana
+```
 
 ## 2. การใช้ Realm Roles เพื่อกำหนดสิทธิ์ใน Grafana
 
@@ -407,6 +496,15 @@ docker restart <ชื่อ_grafana_container>
 3. Grafana ควรบังคับให้ Login ใหม่
 4. หากใช้งานต่อเนื่องจนครบ 24 ชั่วโมง ระบบควรบังคับให้ Login ใหม่เช่นกัน
 
+### 5.5 ทดสอบ OTP/2FA
+
+1. ใช้ผู้ใช้ที่ยังไม่เคยตั้งค่า OTP แล้วเพิ่ม Required user action เป็น `Configure OTP`
+2. Login เข้า Grafana ผ่าน Keycloak
+3. หลังกรอก Username และ Password แล้ว Keycloak ควรแสดงหน้าสแกน QR Code เพื่อลงทะเบียน OTP
+4. สแกน QR Code ด้วย Authenticator app แล้วกรอกรหัส OTP เพื่อยืนยัน
+5. Logout แล้ว Login ใหม่อีกครั้ง
+6. หลังกรอก Username และ Password แล้ว Keycloak ควรถามรหัส OTP ก่อน redirect กลับ Grafana
+
 ## 6. แนวทางแก้ปัญหาที่พบบ่อย
 
 ### พบข้อความ `Invalid parameter: redirect_uri`
@@ -427,6 +525,15 @@ docker restart <ชื่อ_grafana_container>
 - ตรวจสอบ `root_url` ของ Grafana หากมี Reverse Proxy อยู่ด้านหน้า
 - ตรวจสอบว่าเวลาเครื่อง Keycloak และ Grafana ตรงกัน
 - หากเปิด `auto_login = true` แล้วต้องการเข้าหน้า Login เพื่อแก้ปัญหาชั่วคราว ให้ลองเข้า `https://<GRAFANA_URL>/login?disableAutoLogin=true`
+
+### กรอก Username/Password แล้วไม่เห็นหน้า OTP
+
+- ตรวจสอบว่า `Configure OTP` ใน Authentication -> Required actions เปิด Enabled เป็น `ON`
+- หากเป็นผู้ใช้ใหม่ ให้ตรวจสอบว่า `Configure OTP` ตั้ง Default Action เป็น `ON`
+- หากเป็นผู้ใช้เดิม ให้ตรวจสอบว่าผู้ใช้ถูก assign Required user action เป็น `Configure OTP` หรือมี OTP credential อยู่แล้ว
+- ตรวจสอบ Browser flow ว่ามี `Browser - Conditional 2FA` หลัง `Username Password Form`
+- ตรวจสอบว่า `OTP Form` ใน flow ไม่ได้ถูกตั้งเป็น Disabled
+- หากแก้ flow ใหม่ ให้ตรวจสอบว่า bind flow นั้นเป็น Browser flow ของ Realm แล้ว
 
 ### พบข้อความ `Missing parameter: code_challenge_method`
 
@@ -453,6 +560,7 @@ docker restart <ชื่อ_grafana_container>
 | Keycloak Client | Client authentication `ON`, Standard flow `ON` |
 | Redirect URI | `https://<GRAFANA_URL>/login/generic_oauth` |
 | PKCE | Keycloak `S256`, Grafana `use_pkce = true` |
+| OTP/2FA | เปิด `Configure OTP`, ตรวจ `Browser - Conditional 2FA` และ `OTP Form` |
 | Realm Roles | `grafana-viewer`, `grafana-editor`, `grafana-admin`, `grafana-server-admin` |
 | Role Mapping | `role_attribute_path` ตรงกับ claim ใน Token |
 | Session | Keycloak Idle `3 Hours`, Max `1 Day`; Grafana `3h`, `24h` |
