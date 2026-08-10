@@ -48,6 +48,9 @@ sequenceDiagram
     Grafana->>Keycloak: Redirect ไปหน้า Login OIDC<br/>พร้อม client_id, redirect_uri, scope, PKCE และ prompt=login
     Keycloak->>User: แสดงหน้า Login
     User->>Keycloak: กรอก Username/Password
+    Keycloak->>User: แสดงหน้า OTP / 2FA Challenge
+    User->>Keycloak: กรอกรหัส OTP จาก Authenticator
+    Keycloak->>Keycloak: ตรวจสอบ Username/Password และ OTP
     Keycloak->>Grafana: Redirect กลับ /login/generic_oauth<br/>พร้อม Authorization Code
     Grafana->>Keycloak: แลก Authorization Code เป็น Token<br/>ด้วย Client Secret และ PKCE Verifier
     Keycloak-->>Grafana: ส่ง ID Token, Access Token และ Refresh Token
