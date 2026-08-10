@@ -236,6 +236,10 @@ api_url = https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/protocol/openid-connec
 
 use_pkce = true
 
+# เมื่อ Logout จาก Grafana ให้ Logout Session ที่ Keycloak ด้วย แล้ว redirect กลับมาที่ Grafana
+# ค่า post_logout_redirect_uri ต้อง URL-encode และต้องอยู่ใน Valid post logout redirect URIs ของ Keycloak Client
+signout_redirect_url = https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.example.com%2Flogin
+
 # Mapping Realm Roles จาก Keycloak เป็น Grafana Roles
 role_attribute_path = contains(realm_access.roles[*], 'grafana-server-admin') && 'GrafanaAdmin' || contains(realm_access.roles[*], 'grafana-admin') && 'Admin' || contains(realm_access.roles[*], 'grafana-editor') && 'Editor' || contains(realm_access.roles[*], 'grafana-viewer') && 'Viewer' || 'None'
 role_attribute_strict = true
@@ -244,6 +248,8 @@ skip_org_role_sync = false
 ```
 
 > หมายเหตุ: ไม่จำเป็นต้องเพิ่ม `oauth_auto_login = true` ในส่วน `[auth]` สำหรับ Grafana รุ่นปัจจุบัน เพราะค่านี้ถูก deprecated แล้ว ให้ใช้ `auto_login = true` ใน `[auth.generic_oauth]` ตามตัวอย่างด้านบนแทน หากเป็น Grafana รุ่นเก่ามากที่ยังไม่รองรับ `auto_login` ราย provider จึงค่อยพิจารณาใช้ `oauth_auto_login`
+
+> หมายเหตุ: `post_logout_redirect_uri` ไม่ใช่ key แยกใน `grafana.ini` แต่เป็น query parameter ที่ใส่ต่อท้าย `signout_redirect_url` ตามตัวอย่างด้านบน
 
 หากสร้าง Mapper ให้ส่ง Realm Roles เป็น claim `roles` ตามหัวข้อ 2.3 ให้เปลี่ยน `role_attribute_path` เป็นแบบนี้แทน
 
@@ -274,6 +280,7 @@ GF_AUTH_GENERIC_OAUTH_AUTH_URL="https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/
 GF_AUTH_GENERIC_OAUTH_TOKEN_URL="https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/protocol/openid-connect/token"
 GF_AUTH_GENERIC_OAUTH_API_URL="https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/protocol/openid-connect/userinfo"
 GF_AUTH_GENERIC_OAUTH_USE_PKCE=true
+GF_AUTH_GENERIC_OAUTH_SIGNOUT_REDIRECT_URL="https://<YOUR_KEYCLOAK_URL>/realms/<YOUR_REALM>/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.example.com%2Flogin"
 GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH="contains(realm_access.roles[*], 'grafana-server-admin') && 'GrafanaAdmin' || contains(realm_access.roles[*], 'grafana-admin') && 'Admin' || contains(realm_access.roles[*], 'grafana-editor') && 'Editor' || contains(realm_access.roles[*], 'grafana-viewer') && 'Viewer' || 'None'"
 GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT=true
 GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN=true
