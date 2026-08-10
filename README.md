@@ -13,9 +13,10 @@
     - [2.2 Assign Realm Roles ให้ผู้ใช้](#22-assign-realm-roles-ให้ผู้ใช้)
     - [2.3 ส่ง Realm Roles ไปใน Token](#23-ส่ง-realm-roles-ไปใน-token)
   - [3. การตั้งค่าฝั่ง Grafana](#3-การตั้งค่าฝั่ง-grafana)
-    - [3.1 ตั้งค่า Session ของ Grafana](#31-ตั้งค่า-session-ของ-grafana)
-    - [3.2 ตั้งค่า Generic OAuth/OIDC](#32-ตั้งค่า-generic-oauthoidc)
-    - [3.3 ตัวอย่าง Environment Variables สำหรับ Container](#33-ตัวอย่าง-environment-variables-สำหรับ-container)
+    - [3.1 ตั้งค่า Public URL ของ Grafana](#31-ตั้งค่า-public-url-ของ-grafana)
+    - [3.2 ตั้งค่า Session ของ Grafana](#32-ตั้งค่า-session-ของ-grafana)
+    - [3.3 ตั้งค่า Generic OAuth/OIDC](#33-ตั้งค่า-generic-oauthoidc)
+    - [3.4 ตัวอย่าง Environment Variables สำหรับ Container](#34-ตัวอย่าง-environment-variables-สำหรับ-container)
   - [4. การนำไปใช้งาน](#4-การนำไปใช้งาน)
   - [5. การทดสอบ](#5-การทดสอบ)
     - [5.1 ทดสอบ Login](#51-ทดสอบ-login)
@@ -23,6 +24,7 @@
     - [5.3 ทดสอบการบังคับกรอกรหัสผ่านใหม่](#53-ทดสอบการบังคับกรอกรหัสผ่านใหม่)
     - [5.4 ทดสอบ Session Timeout](#54-ทดสอบ-session-timeout)
   - [6. แนวทางแก้ปัญหาที่พบบ่อย](#6-แนวทางแก้ปัญหาที่พบบ่อย)
+    - [พบข้อความ `Invalid parameter: redirect_uri`](#พบข้อความ-invalid-parameter-redirect_uri)
     - [Login แล้ววนกลับมาหน้าเดิม](#login-แล้ววนกลับมาหน้าเดิม)
     - [พบข้อความ `Missing parameter: code_challenge_method`](#พบข้อความ-missing-parameter-code_challenge_method)
     - [Login ได้แต่สิทธิ์ไม่ถูกต้อง](#login-ได้แต่สิทธิ์ไม่ถูกต้อง)
@@ -210,7 +212,48 @@ Grafana สามารถรับ Role จาก Token ของ Keycloak แ�
 
 เปิดไฟล์ `grafana.ini` ตำแหน่งปกติคือ `/etc/grafana/grafana.ini` หรือกำหนดผ่าน Environment Variables หากใช้งานแบบ Container
 
-### 3.1 ตั้งค่า Session ของ Grafana
+### 3.1 ตั้งค่า Public URL ของ Grafana
+
+Grafana ใช้ค่า `[server] root_url` เพื่อสร้าง OAuth callback URL หรือ `redirect_uri` ที่ส่งไปหา Keycloak หากไม่ตั้งค่าส่วนนี้ Grafana อาจใช้ค่า default เป็น `http://localhost:3000/login/generic_oauth` ทำให้ Keycloak ตอบกลับด้วย error `Invalid parameter: redirect_uri`
+
+```ini
+[server]
+# Domain ที่ผู้ใช้ใช้เปิด Grafana จริง
+domain = grafana.example.com
+
+# URL เต็มของ Grafana ที่ผู้ใช้เข้าจาก Browser
+root_url = https://grafana.example.com/
+
+# เปิดใช้เฉพาะกรณีวาง Grafana ไว้ใต้ sub-path เช่น https://example.com/grafana/
+serve_from_sub_path = false
+```
+
+หาก Grafana อยู่หลัง Reverse Proxy, Load Balancer หรือ Ingress ให้ตั้ง `root_url` เป็น URL ภายนอกที่ผู้ใช้เรียกจริง เช่น
+
+```ini
+[server]
+domain = grafana.example.com
+root_url = https://grafana.example.com/
+```
+
+หากให้บริการผ่าน sub-path เช่น `https://example.com/grafana/` ให้ตั้งค่าแบบนี้
+
+```ini
+[server]
+domain = example.com
+root_url = https://example.com/grafana/
+serve_from_sub_path = true
+```
+
+หลังตั้งค่าแล้ว `redirect_uri` ที่ Grafana ส่งไป Keycloak ควรเป็น
+
+```text
+https://grafana.example.com/login/generic_oauth
+```
+
+และต้องตรงกับค่า `Valid redirect URIs` ใน Keycloak Client
+
+### 3.2 ตั้งค่า Session ของ Grafana
 
 กำหนดเวลา Session ของ Grafana ให้สอดคล้องกับ Keycloak และปิดหน้า Login ด้วย user/password ของ Grafana
 
@@ -239,7 +282,7 @@ enabled = false
 
 > หมายเหตุ: แม้จะบังคับ Login ผ่าน Keycloak แล้ว Grafana ยังต้องมี user record ภายในระบบสำหรับเก็บโปรไฟล์ สิทธิ์ และ session แต่ผู้ใช้จะไม่ได้ Login ด้วยรหัสผ่านของ Grafana
 
-### 3.2 ตั้งค่า Generic OAuth/OIDC
+### 3.3 ตั้งค่า Generic OAuth/OIDC
 
 ตัวอย่างนี้ใช้ Realm Roles จาก claim `realm_access.roles` ซึ่งเป็นรูปแบบที่พบได้บ่อยใน Keycloak
 
@@ -280,11 +323,15 @@ skip_org_role_sync = false
 role_attribute_path = contains(roles[*], 'grafana-server-admin') && 'GrafanaAdmin' || contains(roles[*], 'grafana-admin') && 'Admin' || contains(roles[*], 'grafana-editor') && 'Editor' || contains(roles[*], 'grafana-viewer') && 'Viewer' || 'None'
 ```
 
-### 3.3 ตัวอย่าง Environment Variables สำหรับ Container
+### 3.4 ตัวอย่าง Environment Variables สำหรับ Container
 
 หากใช้งาน Grafana ผ่าน Docker หรือ Kubernetes สามารถกำหนดค่าด้วย Environment Variables ได้ เช่น
 
 ```bash
+GF_SERVER_DOMAIN=grafana.example.com
+GF_SERVER_ROOT_URL=https://grafana.example.com/
+GF_SERVER_SERVE_FROM_SUB_PATH=false
+
 GF_AUTH_TOKEN_ROTATION_INTERVAL_MINUTES=10
 GF_AUTH_LOGIN_MAXIMUM_INACTIVE_LIFETIME_DURATION=3h
 GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION=24h
@@ -359,6 +406,18 @@ docker restart <ชื่อ_grafana_container>
 
 ## 6. แนวทางแก้ปัญหาที่พบบ่อย
 
+### พบข้อความ `Invalid parameter: redirect_uri`
+
+หาก Keycloak แสดง error เพราะ Grafana เรียกไปด้วยค่าเช่น `redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Flogin%2Fgeneric_oauth` แปลว่า Grafana ยังสร้าง callback URL จากค่า local/default อยู่
+
+ให้ตรวจสอบตามนี้
+
+- ตั้งค่า `[server] root_url` ให้เป็น URL ภายนอกที่ผู้ใช้เข้าใช้งานจริง เช่น `https://grafana.example.com/`
+- ตั้งค่า `[server] domain` ให้ตรงกับ domain ของ Grafana เช่น `grafana.example.com`
+- ตรวจสอบ `Valid redirect URIs` ใน Keycloak Client ให้มี `https://grafana.example.com/login/generic_oauth`
+- หากใช้ sub-path เช่น `/grafana/` ต้องตั้ง `root_url = https://example.com/grafana/` และ `serve_from_sub_path = true`
+- รีสตาร์ท Grafana หลังแก้ `grafana.ini` หรือ Environment Variables
+
 ### Login แล้ววนกลับมาหน้าเดิม
 
 - ตรวจสอบ `Valid redirect URIs` ใน Keycloak ต้องตรงกับ `https://<GRAFANA_URL>/login/generic_oauth`
@@ -387,6 +446,7 @@ docker restart <ชื่อ_grafana_container>
 
 | ส่วน | ค่าที่ต้องตรวจสอบ |
 | --- | --- |
+| Grafana Server URL | `[server] domain`, `[server] root_url` ตรงกับ URL ภายนอก |
 | Keycloak Client | Client authentication `ON`, Standard flow `ON` |
 | Redirect URI | `https://<GRAFANA_URL>/login/generic_oauth` |
 | PKCE | Keycloak `S256`, Grafana `use_pkce = true` |
