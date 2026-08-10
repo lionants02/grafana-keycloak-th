@@ -189,10 +189,13 @@ Grafana สามารถรับ Role จาก Token ของ Keycloak แ�
 
 ### 3.1 ตั้งค่า Session ของ Grafana
 
-กำหนดเวลา Session ของ Grafana ให้สอดคล้องกับ Keycloak
+กำหนดเวลา Session ของ Grafana ให้สอดคล้องกับ Keycloak และปิดหน้า Login ด้วย user/password ของ Grafana
 
 ```ini
 [auth]
+# ซ่อนฟอร์ม Login ของ Grafana เพื่อไม่ให้ผู้ใช้ Login ด้วย local user/password
+disable_login_form = true
+
 # ตรวจสอบและหมุน Token เบื้องหลังทุก 10 นาที
 token_rotation_interval_minutes = 10
 
@@ -201,7 +204,17 @@ login_maximum_inactive_lifetime_duration = 3h
 
 # อายุสูงสุดของ Login Session คือ 24 ชั่วโมง
 login_maximum_lifetime_duration = 24h
+
+[auth.basic]
+# ปิด Basic Auth ของ Grafana เพื่อบังคับให้ Login ผ่าน Keycloak เท่านั้น
+enabled = false
+
+[auth.anonymous]
+# ปิด Anonymous Access เพื่อไม่ให้เข้าใช้งานโดยไม่ผ่านการ Login
+enabled = false
 ```
+
+> หมายเหตุ: แม้จะบังคับ Login ผ่าน Keycloak แล้ว Grafana ยังต้องมี user record ภายในระบบสำหรับเก็บโปรไฟล์ สิทธิ์ และ session แต่ผู้ใช้จะไม่ได้ Login ด้วยรหัสผ่านของ Grafana
 
 ### 3.2 ตั้งค่า Generic OAuth/OIDC
 
@@ -212,6 +225,7 @@ login_maximum_lifetime_duration = 24h
 enabled = true
 name = Keycloak
 allow_sign_up = true
+auto_login = true
 client_id = grafana
 client_secret = <YOUR_CLIENT_SECRET>
 scopes = openid profile email roles
@@ -229,6 +243,8 @@ allow_assign_grafana_admin = true
 skip_org_role_sync = false
 ```
 
+> หมายเหตุ: ไม่จำเป็นต้องเพิ่ม `oauth_auto_login = true` ในส่วน `[auth]` สำหรับ Grafana รุ่นปัจจุบัน เพราะค่านี้ถูก deprecated แล้ว ให้ใช้ `auto_login = true` ใน `[auth.generic_oauth]` ตามตัวอย่างด้านบนแทน หากเป็น Grafana รุ่นเก่ามากที่ยังไม่รองรับ `auto_login` ราย provider จึงค่อยพิจารณาใช้ `oauth_auto_login`
+
 หากสร้าง Mapper ให้ส่ง Realm Roles เป็น claim `roles` ตามหัวข้อ 2.3 ให้เปลี่ยน `role_attribute_path` เป็นแบบนี้แทน
 
 ```ini
@@ -243,10 +259,14 @@ role_attribute_path = contains(roles[*], 'grafana-server-admin') && 'GrafanaAdmi
 GF_AUTH_TOKEN_ROTATION_INTERVAL_MINUTES=10
 GF_AUTH_LOGIN_MAXIMUM_INACTIVE_LIFETIME_DURATION=3h
 GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION=24h
+GF_AUTH_DISABLE_LOGIN_FORM=true
+GF_AUTH_BASIC_ENABLED=false
+GF_AUTH_ANONYMOUS_ENABLED=false
 
 GF_AUTH_GENERIC_OAUTH_ENABLED=true
 GF_AUTH_GENERIC_OAUTH_NAME=Keycloak
 GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP=true
+GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN=true
 GF_AUTH_GENERIC_OAUTH_CLIENT_ID=grafana
 GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=<YOUR_CLIENT_SECRET>
 GF_AUTH_GENERIC_OAUTH_SCOPES="openid profile email roles"
@@ -314,6 +334,7 @@ docker restart <ชื่อ_grafana_container>
 - ตรวจสอบ `Valid redirect URIs` ใน Keycloak ต้องตรงกับ `https://<GRAFANA_URL>/login/generic_oauth`
 - ตรวจสอบ `root_url` ของ Grafana หากมี Reverse Proxy อยู่ด้านหน้า
 - ตรวจสอบว่าเวลาเครื่อง Keycloak และ Grafana ตรงกัน
+- หากเปิด `auto_login = true` แล้วต้องการเข้าหน้า Login เพื่อแก้ปัญหาชั่วคราว ให้ลองเข้า `https://<GRAFANA_URL>/login?disableAutoLogin=true`
 
 ### พบข้อความ `Missing parameter: code_challenge_method`
 
