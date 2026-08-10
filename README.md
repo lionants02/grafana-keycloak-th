@@ -1,4 +1,5 @@
 - [การตั้งค่า Keycloak และ Grafana ด้วย OAuth2/OIDC](#การตั้งค่า-keycloak-และ-grafana-ด้วย-oauth2oidc)
+  - [ภาพรวมการเชื่อมต่อ](#ภาพรวมการเชื่อมต่อ)
   - [เป้าหมายของการตั้งค่า](#เป้าหมายของการตั้งค่า)
   - [ข้อมูลตัวอย่างที่ใช้ในเอกสาร](#ข้อมูลตัวอย่างที่ใช้ในเอกสาร)
   - [1. การตั้งค่าฝั่ง Keycloak](#1-การตั้งค่าฝั่ง-keycloak)
@@ -31,6 +32,28 @@
 # การตั้งค่า Keycloak และ Grafana ด้วย OAuth2/OIDC
 
 เอกสารนี้อธิบายการเชื่อมต่อ Keycloak กับ Grafana ด้วย Generic OAuth/OIDC ตั้งแต่การสร้าง Client, การใช้ Realm Roles เพื่อกำหนดสิทธิ์ใน Grafana, การตั้งค่า Session/Token และการทดสอบหลังปรับแต่ง
+
+## ภาพรวมการเชื่อมต่อ
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as ผู้ใช้
+    participant Grafana as Grafana
+    participant Keycloak as Keycloak Realm
+
+    User->>Grafana: เปิด Grafana
+    Grafana->>Keycloak: Redirect ไปหน้า Login OIDC<br/>พร้อม client_id, redirect_uri, scope, PKCE และ prompt=login
+    Keycloak->>User: แสดงหน้า Login
+    User->>Keycloak: กรอก Username/Password
+    Keycloak->>Grafana: Redirect กลับ /login/generic_oauth<br/>พร้อม Authorization Code
+    Grafana->>Keycloak: แลก Authorization Code เป็น Token<br/>ด้วย Client Secret และ PKCE Verifier
+    Keycloak-->>Grafana: ส่ง ID Token, Access Token และ Refresh Token
+    Grafana->>Keycloak: เรียก UserInfo หรืออ่าน Claims ใน Token
+    Keycloak-->>Grafana: ส่งข้อมูลผู้ใช้และ Realm Roles<br/>เช่น realm_access.roles หรือ roles
+    Grafana->>Grafana: Mapping Roles เป็น Viewer, Editor, Admin หรือ GrafanaAdmin
+    Grafana-->>User: เข้าใช้งาน Grafana ตามสิทธิ์ที่ได้รับ
+```
 
 ## เป้าหมายของการตั้งค่า
 
